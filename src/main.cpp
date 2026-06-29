@@ -1,18 +1,36 @@
 #include <Arduino.h>
+#include "Pump.h"
+#include "PumpTimer.h"
 
-// put function declarations here:
-int myFunction(int, int);
+constexpr uint8_t PUMP_PIN = 4;
+
+constexpr unsigned long PUMP_DURATION_MS = 1000;
+constexpr unsigned long PUMP_INTERVAL_MS = 6000;
+
+Pump pump(PUMP_PIN);
+PumpTimer pumpTimer(pump);
+
+unsigned long lastPumpStartMs = 0;
 
 void setup() {
-  // put your setup code here, to run once:
-  int result = myFunction(2, 3);
+    Serial.begin(115200);
+    delay(3000);
+
+    Serial.println();
+    Serial.println("PumpTimer test started");
+
+    pump.begin();
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-}
+    pumpTimer.update();
 
-// put function definitions here:
-int myFunction(int x, int y) {
-  return x + y;
+    const unsigned long now = millis();
+
+    if (!pumpTimer.isActive() && now - lastPumpStartMs >= PUMP_INTERVAL_MS) {
+        Serial.println("Pumpe startet fuer 1 Sekunde");
+
+        pumpTimer.startFor(PUMP_DURATION_MS);
+        lastPumpStartMs = now;
+    }
 }
