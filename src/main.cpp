@@ -6,6 +6,7 @@
 #include "FloatSwitch.h"
 #include "Bmp280Sensor.h"
 #include "Am2302Sensor.h"
+#include "Ds18b20Sensor.h"
 
 constexpr unsigned long INTERVAL_MS = 5000;
 
@@ -20,11 +21,15 @@ constexpr uint8_t BMP_I2C_ADDRESS = 0x76;
 constexpr uint8_t AM2302_PIN = 5;
 constexpr unsigned long AM2302_READ_INTERVAL_MS = 5000;
 
+constexpr uint8_t DS18B20_PIN = 2;
+constexpr unsigned long DS18B20_READ_INTERVAL_MS = 5000;
+
 Pump pump(PUMP_PIN);
 PumpTimer pumpTimer(pump);
 FloatSwitch floatSwitch(FLOAT_SWITCH_PIN);
 Bmp280Sensor bmpSensor(BMP_I2C_ADDRESS);
 Am2302Sensor am2302Sensor(AM2302_PIN, AM2302_READ_INTERVAL_MS);
+Ds18b20Sensor waterTempSensor(DS18B20_PIN, DS18B20_READ_INTERVAL_MS);
 
 unsigned long lastIntervalCheckMs = 0;
 
@@ -44,6 +49,12 @@ void setup() {
     }
 
     am2302Sensor.begin();
+
+    if (waterTempSensor.begin()) {
+        Serial.println("DS18B20 gefunden");
+    } else {
+        Serial.println("DS18B20 nicht gefunden");
+    }
 }
 
 void loop() {
@@ -90,6 +101,18 @@ void loop() {
 
         Serial.print("AM2302 Fehler: ");
         Serial.println(am2302Sensor.getErrorCount());
+
+        waterTempSensor.update();
+        if (waterTempSensor.hasValidReading()) {
+            Serial.print("Temperatur DS18B20: ");
+            Serial.print(waterTempSensor.getTemperatureC());
+            Serial.println(" °C");
+        } else {
+            Serial.println("Noch keine gueltige DS18B20-Messung");
+        }
+
+        Serial.print("DS18B20 Fehler: ");
+        Serial.println(waterTempSensor.getErrorCount());
 
         lastIntervalCheckMs = now;
     }
