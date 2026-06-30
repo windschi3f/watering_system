@@ -4,7 +4,8 @@
 #include "Pump.h"
 #include "PumpTimer.h"
 #include "FloatSwitch.h"
-#include <Bmp280Sensor.h>
+#include "Bmp280Sensor.h"
+#include "Am2302Sensor.h"
 
 constexpr unsigned long INTERVAL_MS = 5000;
 
@@ -16,10 +17,14 @@ constexpr uint8_t I2C_SDA_PIN = 7;
 constexpr uint8_t I2C_SCL_PIN = 6;
 constexpr uint8_t BMP_I2C_ADDRESS = 0x76;
 
+constexpr uint8_t AM2302_PIN = 5;
+constexpr unsigned long AM2302_READ_INTERVAL_MS = 5000;
+
 Pump pump(PUMP_PIN);
 PumpTimer pumpTimer(pump);
 FloatSwitch floatSwitch(FLOAT_SWITCH_PIN);
 Bmp280Sensor bmpSensor(BMP_I2C_ADDRESS);
+Am2302Sensor am2302Sensor(AM2302_PIN, AM2302_READ_INTERVAL_MS);
 
 unsigned long lastIntervalCheckMs = 0;
 
@@ -37,6 +42,8 @@ void setup() {
     } else {
         Serial.println("BMP280 nicht gefunden");
     }
+
+    am2302Sensor.begin();
 }
 
 void loop() {
@@ -66,6 +73,23 @@ void loop() {
             Serial.print(bmpSensor.getPressureHpa());
             Serial.println(" hPa");
         }
+
+        am2302Sensor.update();
+
+        if (am2302Sensor.hasValidReading()) {
+            Serial.print("Temperatur AM2302: ");
+            Serial.print(am2302Sensor.getTemperatureC());
+            Serial.println(" °C");
+
+            Serial.print("Luftfeuchtigkeit AM2302: ");
+            Serial.print(am2302Sensor.getHumidityPercent());
+            Serial.println(" %");
+        } else {
+            Serial.println("Noch keine gueltige AM2302-Messung");
+        }
+
+        Serial.print("AM2302 Fehler: ");
+        Serial.println(am2302Sensor.getErrorCount());
 
         lastIntervalCheckMs = now;
     }
