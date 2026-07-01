@@ -7,8 +7,9 @@
 #include "Bmp280Sensor.h"
 #include "Am2302Sensor.h"
 #include "Ds18b20Sensor.h"
+#include <SoilMoistureSensor.h>
 
-constexpr unsigned long INTERVAL_MS = 5000;
+constexpr unsigned long INTERVAL_MS = 10000;
 
 constexpr uint8_t PUMP_PIN = 4;
 constexpr unsigned long PUMP_DURATION_MS = 1000;
@@ -23,6 +24,16 @@ constexpr unsigned long AM2302_READ_INTERVAL_MS = 5000;
 
 constexpr uint8_t DS18B20_PIN = 2;
 constexpr unsigned long DS18B20_READ_INTERVAL_MS = 5000;
+
+constexpr uint8_t SOIL_MOISTURE_PIN = 1;
+constexpr int SOIL_DRY_RAW = 3600;
+constexpr int SOIL_WET_RAW = 1200;
+
+SoilMoistureSensor soilMoistureSensor(
+    SOIL_MOISTURE_PIN,
+    SOIL_DRY_RAW,
+    SOIL_WET_RAW
+);
 
 Pump pump(PUMP_PIN);
 PumpTimer pumpTimer(pump);
@@ -55,6 +66,8 @@ void setup() {
     } else {
         Serial.println("DS18B20 nicht gefunden");
     }
+
+    soilMoistureSensor.begin();
 }
 
 void loop() {
@@ -64,6 +77,7 @@ void loop() {
     const bool isWaterEmpty = floatSwitch.isClosed();
 
     if (now - lastIntervalCheckMs >= INTERVAL_MS) {
+        Serial.print("-------------------------------\n");
         Serial.print("Wasserstand: ");
         Serial.println(isWaterEmpty ? "leer" : "voll");
 
@@ -113,6 +127,13 @@ void loop() {
 
         Serial.print("DS18B20 Fehler: ");
         Serial.println(waterTempSensor.getErrorCount());
+
+        soilMoistureSensor.update();
+        Serial.print("Bodenfeuchte raw: ");
+        Serial.println(soilMoistureSensor.getRawValue());
+        Serial.print("Bodenfeuchte: ");
+        Serial.print(soilMoistureSensor.getMoisturePercent());
+        Serial.println(" %");
 
         lastIntervalCheckMs = now;
     }
