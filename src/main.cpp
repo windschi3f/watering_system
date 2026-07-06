@@ -9,6 +9,7 @@
 #include "Ds18b20Sensor.h"
 #include "SoilMoistureSensor.h"
 #include "OledDisplay.h"
+#include "RotaryEncoder.h"
 
 constexpr unsigned long INTERVAL_MS = 10000;
 
@@ -34,6 +35,10 @@ constexpr unsigned long DS18B20_READ_INTERVAL_MS = 5000;
 constexpr uint8_t SOIL_MOISTURE_PIN = 1;
 constexpr int SOIL_DRY_RAW = 3600;
 constexpr int SOIL_WET_RAW = 1200;
+
+constexpr uint8_t ENCODER_CLK_PIN = 10;
+constexpr uint8_t ENCODER_DT_PIN = 20;
+constexpr uint8_t ENCODER_BUTTON_PIN = 21;
 
 Pump pump(PUMP_PIN);
 PumpTimer pumpTimer(pump);
@@ -62,6 +67,12 @@ OledDisplay oledDisplay(
     OLED_ADDRESS,
     OLED_WIDTH,
     OLED_HEIGHT
+);
+
+RotaryEncoder rotaryEncoder(
+    ENCODER_CLK_PIN,
+    ENCODER_DT_PIN,
+    ENCODER_BUTTON_PIN
 );
 
 unsigned long lastIntervalCheckMs = 0;
@@ -95,10 +106,26 @@ void setup() {
     } else {
         Serial.println("DS18B20 nicht gefunden");
     }
+
+    rotaryEncoder.begin();
 }
 
 void loop() {
     pumpTimer.update();
+
+    rotaryEncoder.update();
+    const int encoderDelta = rotaryEncoder.getStepDelta();
+    if (encoderDelta != 0) {
+        Serial.print("Encoder delta: ");
+        Serial.println(encoderDelta);
+
+        Serial.print("Encoder position: ");
+        Serial.println(rotaryEncoder.getPosition());
+    }
+
+    if (rotaryEncoder.wasButtonPressed()) {
+        Serial.println("Encoder button pressed");
+    }
 
     const unsigned long now = millis();
     const bool isWaterEmpty = floatSwitch.isClosed();
