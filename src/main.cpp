@@ -7,7 +7,8 @@
 #include "Bmp280Sensor.h"
 #include "Am2302Sensor.h"
 #include "Ds18b20Sensor.h"
-#include <SoilMoistureSensor.h>
+#include "SoilMoistureSensor.h"
+#include "OledDisplay.h"
 
 constexpr unsigned long INTERVAL_MS = 10000;
 
@@ -17,7 +18,12 @@ constexpr uint8_t FLOAT_SWITCH_PIN = 3;
 
 constexpr uint8_t I2C_SDA_PIN = 7;
 constexpr uint8_t I2C_SCL_PIN = 6;
+
 constexpr uint8_t BMP_I2C_ADDRESS = 0x76;
+
+constexpr uint8_t OLED_ADDRESS = 0x3C;
+constexpr int OLED_WIDTH = 128;
+constexpr int OLED_HEIGHT = 64;
 
 constexpr uint8_t AM2302_PIN = 5;
 constexpr unsigned long AM2302_READ_INTERVAL_MS = 5000;
@@ -29,18 +35,34 @@ constexpr uint8_t SOIL_MOISTURE_PIN = 1;
 constexpr int SOIL_DRY_RAW = 3600;
 constexpr int SOIL_WET_RAW = 1200;
 
+Pump pump(PUMP_PIN);
+PumpTimer pumpTimer(pump);
+
+FloatSwitch floatSwitch(FLOAT_SWITCH_PIN);
+
+Bmp280Sensor bmpSensor(BMP_I2C_ADDRESS);
+
+Am2302Sensor am2302Sensor(
+    AM2302_PIN,
+    AM2302_READ_INTERVAL_MS
+);
+
+Ds18b20Sensor waterTempSensor(
+    DS18B20_PIN,
+    DS18B20_READ_INTERVAL_MS
+);
+
 SoilMoistureSensor soilMoistureSensor(
     SOIL_MOISTURE_PIN,
     SOIL_DRY_RAW,
     SOIL_WET_RAW
 );
 
-Pump pump(PUMP_PIN);
-PumpTimer pumpTimer(pump);
-FloatSwitch floatSwitch(FLOAT_SWITCH_PIN);
-Bmp280Sensor bmpSensor(BMP_I2C_ADDRESS);
-Am2302Sensor am2302Sensor(AM2302_PIN, AM2302_READ_INTERVAL_MS);
-Ds18b20Sensor waterTempSensor(DS18B20_PIN, DS18B20_READ_INTERVAL_MS);
+OledDisplay oledDisplay(
+    OLED_ADDRESS,
+    OLED_WIDTH,
+    OLED_HEIGHT
+);
 
 unsigned long lastIntervalCheckMs = 0;
 
@@ -50,6 +72,7 @@ void setup() {
 
     pump.begin();
     floatSwitch.begin();
+    soilMoistureSensor.begin();
 
     Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
 
@@ -59,6 +82,12 @@ void setup() {
         Serial.println("BMP280 nicht gefunden");
     }
 
+    if (oledDisplay.begin()) {
+        Serial.println("OLED gefunden");
+    } else {
+        Serial.println("OLED nicht gefunden");
+    }
+
     am2302Sensor.begin();
 
     if (waterTempSensor.begin()) {
@@ -66,8 +95,6 @@ void setup() {
     } else {
         Serial.println("DS18B20 nicht gefunden");
     }
-
-    soilMoistureSensor.begin();
 }
 
 void loop() {
@@ -76,38 +103,55 @@ void loop() {
     const unsigned long now = millis();
     const bool isWaterEmpty = floatSwitch.isClosed();
 
+    if (isWaterEmpty && pumpTimer.isActive()) {
+        Serial.println("Wasser leer. Stoppe Pumpe.");
+        pumpTimer.stop();
+    }
+
     if (now - lastIntervalCheckMs >= INTERVAL_MS) {
-        Serial.print("-------------------------------\n");
+        Serial.println("-------------------------------");
+
         Serial.print("Wasserstand: ");
         Serial.println(isWaterEmpty ? "leer" : "voll");
 
         if (!pumpTimer.isActive() && !isWaterEmpty) {
             Serial.println("Pumpe startet fuer 1 Sekunde");
-
             pumpTimer.startFor(PUMP_DURATION_MS);
         }
 
+        float bmpTemperatureC = NAN;
+        float pressureHpa = NAN;
+
         if (bmpSensor.isAvailable()) {
             bmpSensor.update();
-            
+
+            bmpTemperatureC = bmpSensor.getTemperatureC();
+            pressureHpa = bmpSensor.getPressureHpa();
+
             Serial.print("Temperatur BMP280: ");
-            Serial.print(bmpSensor.getTemperatureC());
+            Serial.print(bmpTemperatureC);
             Serial.println(" °C");
 
             Serial.print("Luftdruck BMP280: ");
-            Serial.print(bmpSensor.getPressureHpa());
+            Serial.print(pressureHpa);
             Serial.println(" hPa");
         }
 
         am2302Sensor.update();
 
+        float airTemperatureC = NAN;
+        float humidityPercent = NAN;
+
         if (am2302Sensor.hasValidReading()) {
+            airTemperatureC = am2302Sensor.getTemperatureC();
+            humidityPercent = am2302Sensor.getHumidityPercent();
+
             Serial.print("Temperatur AM2302: ");
-            Serial.print(am2302Sensor.getTemperatureC());
+            Serial.print(airTemperatureC);
             Serial.println(" °C");
 
             Serial.print("Luftfeuchtigkeit AM2302: ");
-            Serial.print(am2302Sensor.getHumidityPercent());
+            Serial.print(humidityPercent);
             Serial.println(" %");
         } else {
             Serial.println("Noch keine gueltige AM2302-Messung");
@@ -117,9 +161,14 @@ void loop() {
         Serial.println(am2302Sensor.getErrorCount());
 
         waterTempSensor.update();
+
+        float waterTemperatureC = NAN;
+
         if (waterTempSensor.hasValidReading()) {
+            waterTemperatureC = waterTempSensor.getTemperatureC();
+
             Serial.print("Temperatur DS18B20: ");
-            Serial.print(waterTempSensor.getTemperatureC());
+            Serial.print(waterTemperatureC);
             Serial.println(" °C");
         } else {
             Serial.println("Noch keine gueltige DS18B20-Messung");
@@ -129,11 +178,26 @@ void loop() {
         Serial.println(waterTempSensor.getErrorCount());
 
         soilMoistureSensor.update();
+
+        const int soilRaw = soilMoistureSensor.getRawValue();
+        const uint8_t soilMoisturePercent = soilMoistureSensor.getMoisturePercent();
+
         Serial.print("Bodenfeuchte raw: ");
-        Serial.println(soilMoistureSensor.getRawValue());
+        Serial.println(soilRaw);
+
         Serial.print("Bodenfeuchte: ");
-        Serial.print(soilMoistureSensor.getMoisturePercent());
+        Serial.print(soilMoisturePercent);
         Serial.println(" %");
+
+        oledDisplay.showStatus(
+            isWaterEmpty,
+            pumpTimer.isActive(),
+            soilMoisturePercent,
+            airTemperatureC,
+            humidityPercent,
+            waterTemperatureC,
+            pressureHpa
+        );
 
         lastIntervalCheckMs = now;
     }
