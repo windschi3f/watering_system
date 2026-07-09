@@ -76,6 +76,13 @@ RotaryEncoder rotaryEncoder(
 );
 
 unsigned long lastIntervalCheckMs = 0;
+uint8_t soilMoisturePercent = 0;
+float airTemperatureC = NAN;
+float humidityPercent = NAN;
+float waterTemperatureC = NAN;
+float pressureHpa = NAN;
+float bmpTemperatureC = NAN;
+int rotaryEncoderPosition = 0;
 
 void setup() {
     Serial.begin(115200);
@@ -120,12 +127,16 @@ void loop() {
         Serial.println(encoderDelta);
 
         Serial.print("Encoder position: ");
-        Serial.println(rotaryEncoder.getPosition());
+        rotaryEncoderPosition = rotaryEncoder.getPosition();
+        Serial.println(rotaryEncoderPosition);
+
+        oledDisplay.updateScrollOffset(encoderDelta);
     }
 
     if (rotaryEncoder.wasButtonPressed()) {
         Serial.println("Encoder button pressed");
     }
+
 
     const unsigned long now = millis();
     const bool isWaterEmpty = floatSwitch.isClosed();
@@ -146,9 +157,6 @@ void loop() {
             pumpTimer.startFor(PUMP_DURATION_MS);
         }
 
-        float bmpTemperatureC = NAN;
-        float pressureHpa = NAN;
-
         if (bmpSensor.isAvailable()) {
             bmpSensor.update();
 
@@ -165,9 +173,6 @@ void loop() {
         }
 
         am2302Sensor.update();
-
-        float airTemperatureC = NAN;
-        float humidityPercent = NAN;
 
         if (am2302Sensor.hasValidReading()) {
             airTemperatureC = am2302Sensor.getTemperatureC();
@@ -189,8 +194,6 @@ void loop() {
 
         waterTempSensor.update();
 
-        float waterTemperatureC = NAN;
-
         if (waterTempSensor.hasValidReading()) {
             waterTemperatureC = waterTempSensor.getTemperatureC();
 
@@ -207,7 +210,7 @@ void loop() {
         soilMoistureSensor.update();
 
         const int soilRaw = soilMoistureSensor.getRawValue();
-        const uint8_t soilMoisturePercent = soilMoistureSensor.getMoisturePercent();
+        soilMoisturePercent = soilMoistureSensor.getMoisturePercent();
 
         Serial.print("Bodenfeuchte raw: ");
         Serial.println(soilRaw);
@@ -216,16 +219,17 @@ void loop() {
         Serial.print(soilMoisturePercent);
         Serial.println(" %");
 
-        oledDisplay.showStatus(
-            isWaterEmpty,
-            pumpTimer.isActive(),
-            soilMoisturePercent,
-            airTemperatureC,
-            humidityPercent,
-            waterTemperatureC,
-            pressureHpa
-        );
-
         lastIntervalCheckMs = now;
     }
+
+    oledDisplay.showStatus(
+        isWaterEmpty,
+        pumpTimer.isActive(),
+        soilMoisturePercent,
+        airTemperatureC,
+        humidityPercent,
+        waterTemperatureC,
+        pressureHpa,
+        rotaryEncoderPosition
+    );
 }

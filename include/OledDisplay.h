@@ -19,17 +19,29 @@ public:
         float airTemperatureC,
         float humidityPercent,
         float waterTemperatureC,
-        float pressureHpa
-    );
+        float pressureHpa,
+        int rotaryEncoderPosition
+    );  
+
+    void updateScrollOffset(int scrollOffset);
 
 private:
+    static constexpr int LINE_HEIGHT = 10;
+    static constexpr int HEADER_HEIGHT = 16;
+    static constexpr int SCROLL_START_Y = HEADER_HEIGHT;
+
     uint8_t address;
     int width;
     int height;
+    int scrollY = 0;
+    int currentScrollableLineCount = 0;
 
     Adafruit_SSD1306 display;
 
     bool available = false;
 
     void printFloatOrDash(float value, uint8_t decimals);
+
+    bool setNextScrollableCursor(int& line);
+    void clampScrollY();
 };
