@@ -30,7 +30,7 @@ bool OledDisplay::isAvailable() const {
 
 void OledDisplay::showStatus(
     bool waterEmpty,
-    bool pumpRunning,
+    const char* wateringStatusText,
     int soilMoisturePercent,
     float am2302TemperatureC,
     float bmpTemperatureC,
@@ -52,10 +52,10 @@ void OledDisplay::showStatus(
     display.setCursor(0, 0);
     display.print("Wasser: ");
     display.println(waterEmpty ? "LEER" : "OK");
-
+    
     display.setCursor(0, 8);
-    display.print("Pumpe: ");
-    display.println(pumpRunning ? "AN" : "AUS");
+    display.print("Status: ");
+    display.println(wateringStatusText);
 
     // Scrollbarer Bereich
     int scrollableLineCount = 0;

@@ -14,7 +14,7 @@ public:
 
     void showStatus(
         bool waterEmpty,
-        bool pumpRunning,
+        const char* wateringStatusText,
         int soilMoisturePercent,
         float am2302TemperatureC,
         float bmpTemperatureC,

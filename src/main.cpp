@@ -11,6 +11,7 @@
 #include "OledDisplay.h"
 #include "RotaryEncoder.h"
 #include "esp_system.h"
+#include "WateringController.h"
 
 constexpr unsigned long INTERVAL_MS = 10000;
 
@@ -40,6 +41,9 @@ constexpr int SOIL_WET_RAW = 1200;
 constexpr uint8_t ENCODER_CLK_PIN = 10;
 constexpr uint8_t ENCODER_DT_PIN = 20;
 constexpr uint8_t ENCODER_BUTTON_PIN = 21;
+
+constexpr unsigned long WATERING_CHECK_INTERVAL_MS = 24UL * 60UL * 60UL * 1000UL;
+constexpr uint8_t SOIL_MOISTURE_THRESHOLD_PERCENT = 35;
 
 Pump pump(PUMP_PIN);
 PumpTimer pumpTimer(pump);
@@ -75,6 +79,13 @@ RotaryEncoder rotaryEncoder(
     ENCODER_DT_PIN,
     ENCODER_BUTTON_PIN
 );
+
+WateringController wateringController(
+    WATERING_CHECK_INTERVAL_MS,
+    SOIL_MOISTURE_THRESHOLD_PERCENT
+);
+
+WateringDecision lastWateringDecision = WateringDecision::WaitingForDailyCheck;
 
 unsigned long lastIntervalCheckMs = 0;
 uint8_t soilMoisturePercent = 0;
@@ -224,11 +235,6 @@ void loop() {
         Serial.print("Wasserstand: ");
         Serial.println(isWaterEmpty ? "leer" : "voll");
 
-        if (!pumpTimer.isActive() && !isWaterEmpty) {
-            Serial.println("Pumpe startet fuer 1 Sekunde");
-            pumpTimer.startFor(PUMP_DURATION_MS);
-        }
-
         if (bmpSensor.isAvailable()) {
             bmpSensor.update();
 
@@ -291,12 +297,35 @@ void loop() {
         Serial.print(soilMoisturePercent);
         Serial.println(" %");
 
+        const WateringDecision wateringDecision = wateringController.evaluate(
+            isWaterEmpty,
+            pumpTimer.isActive(),
+            soilMoisturePercent,
+            now
+        );
+
+        if (wateringDecision != WateringDecision::WaitingForDailyCheck) {
+            lastWateringDecision = wateringDecision;
+        }
+
+        Serial.print("Watering decision: ");
+        Serial.println(WateringController::toText(wateringDecision));
+
+        if (wateringDecision == WateringDecision::StartPump) {
+            Serial.println("Pumpe startet");
+            pumpTimer.startFor(PUMP_DURATION_MS);
+        }
+
         lastIntervalCheckMs = now;
     }
 
+    const WateringDecision displayWateringDecision = pumpTimer.isActive()
+        ? WateringDecision::PumpRunning
+        : lastWateringDecision;
+
     oledDisplay.showStatus(
         isWaterEmpty,
-        pumpTimer.isActive(),
+        WateringController::toText(displayWateringDecision),
         soilMoisturePercent,
         am2302TemperatureC,
         bmpTemperatureC,
