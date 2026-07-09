@@ -32,7 +32,8 @@ void OledDisplay::showStatus(
     bool waterEmpty,
     bool pumpRunning,
     int soilMoisturePercent,
-    float airTemperatureC,
+    float am2302TemperatureC,
+    float bmpTemperatureC,
     float humidityPercent,
     float waterTemperatureC,
     float pressureHpa,
@@ -66,10 +67,16 @@ void OledDisplay::showStatus(
 
     if (setNextScrollableCursor(line)) {
         display.print("Luft: ");
-        printFloatOrDash(airTemperatureC, 1);
-        display.print("C ");
+        printFloatOrDash(am2302TemperatureC, 1);
+        display.print("C, ");
+        printFloatOrDash(bmpTemperatureC, 1);
+        display.println("C");
+    }
+
+    if (setNextScrollableCursor(line)) {
+        display.print("Feuchte: ");
         printFloatOrDash(humidityPercent, 0);
-        display.println("%");
+        display.println(" %");
     }
 
     if (setNextScrollableCursor(line)) {

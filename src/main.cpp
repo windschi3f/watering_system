@@ -78,7 +78,7 @@ RotaryEncoder rotaryEncoder(
 
 unsigned long lastIntervalCheckMs = 0;
 uint8_t soilMoisturePercent = 0;
-float airTemperatureC = NAN;
+float am2302TemperatureC = NAN;
 float humidityPercent = NAN;
 float waterTemperatureC = NAN;
 float pressureHpa = NAN;
@@ -247,11 +247,11 @@ void loop() {
         am2302Sensor.update();
 
         if (am2302Sensor.hasValidReading()) {
-            airTemperatureC = am2302Sensor.getTemperatureC();
+            am2302TemperatureC = am2302Sensor.getTemperatureC();
             humidityPercent = am2302Sensor.getHumidityPercent();
 
             Serial.print("Temperatur AM2302: ");
-            Serial.print(airTemperatureC);
+            Serial.print(am2302TemperatureC);
             Serial.println(" °C");
 
             Serial.print("Luftfeuchtigkeit AM2302: ");
@@ -298,7 +298,8 @@ void loop() {
         isWaterEmpty,
         pumpTimer.isActive(),
         soilMoisturePercent,
-        airTemperatureC,
+        am2302TemperatureC,
+        bmpTemperatureC,
         humidityPercent,
         waterTemperatureC,
         pressureHpa,
