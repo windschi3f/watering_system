@@ -19,15 +19,6 @@ bool OledDisplay::begin() {
     }
 
     display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
-
-    display.setCursor(0, 0);
-    display.println("Bewasserung");
-
-    display.setCursor(0, 16);
-    display.println("OLED OK");
-
     display.display();
 
     return true;
@@ -123,6 +114,77 @@ void OledDisplay::updateScrollOffset(int scrollOffset) {
     clampScrollY();
 }
 
+void OledDisplay::showBootPlant(uint8_t progress, const char* message, const char* resetReason) {
+    if (!available) {
+        return;
+    }
+
+    progress = constrain(progress, 0, 100);
+
+    if (progress <= 5) {
+        bootLog = "";
+    }
+
+    appendBootMessage(message);
+
+    constexpr int HEADER_MESSAGE_Y = 0;
+    constexpr int HEADER_RESET_Y = 8;
+
+    constexpr int LOG_X = 0;
+    constexpr int LOG_START_Y = 16;
+
+    constexpr int BASE_Y = 54;
+    constexpr int MAX_PLANT_HEIGHT = 32;
+    constexpr int STEM_X = 88;
+
+    const int plantHeight = map(progress, 0, 100, 0, MAX_PLANT_HEIGHT);
+    const int stemTopY = BASE_Y - plantHeight;
+
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setTextWrap(false);
+
+    // Gelber Bereich: aktueller Status
+    display.setCursor(0, HEADER_MESSAGE_Y);
+    display.print(message);
+
+    display.setCursor(0, HEADER_RESET_Y);
+    display.print("R:");
+    display.print(resetReason);
+
+    // Blauer Bereich: gesammelte Boot-Messages
+    display.setCursor(LOG_X, LOG_START_Y);
+    display.print(bootLog);
+
+    // Pflanze rechts im blauen Bereich
+    display.drawLine(STEM_X - 30, BASE_Y, STEM_X + 30, BASE_Y, SSD1306_WHITE);
+
+    if (plantHeight > 0) {
+        display.drawLine(STEM_X, BASE_Y, STEM_X, stemTopY, SSD1306_WHITE);
+    }
+
+    if (progress >= 35) {
+        const int leafY = BASE_Y - plantHeight / 2;
+        display.drawLine(STEM_X, leafY, STEM_X - 10, leafY - 6, SSD1306_WHITE);
+        display.drawLine(STEM_X - 10, leafY - 6, STEM_X - 4, leafY - 7, SSD1306_WHITE);
+    }
+
+    if (progress >= 65) {
+        const int leafY = BASE_Y - (plantHeight * 2 / 3);
+        display.drawLine(STEM_X, leafY, STEM_X + 10, leafY - 6, SSD1306_WHITE);
+        display.drawLine(STEM_X + 10, leafY - 6, STEM_X + 4, leafY - 7, SSD1306_WHITE);
+    }
+
+    if (progress >= 100) {
+        display.fillCircle(STEM_X, stemTopY, 3, SSD1306_WHITE);
+        display.drawCircle(STEM_X, stemTopY, 6, SSD1306_WHITE);
+    }
+
+    display.display();
+    delay(100);
+}
+
 bool OledDisplay::setNextScrollableCursor(int& line) {
     const int y = SCROLL_START_Y + line * LINE_HEIGHT - scrollY;
 
@@ -150,4 +212,16 @@ void OledDisplay::clampScrollY() {
     } else if (scrollY > maxScrollY) {
         scrollY = maxScrollY;
     }
+}
+
+void OledDisplay::appendBootMessage(const char* message) {
+    if (message == nullptr || message[0] == '\0') {
+        return;
+    }
+
+    if (bootLog.length() > 0) {
+        bootLog += '\n';
+    }
+
+    bootLog += message;
 }

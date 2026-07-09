@@ -25,6 +25,8 @@ public:
 
     void updateScrollOffset(int scrollOffset);
 
+    void showBootPlant(uint8_t progress, const char* message, const char* resetReason);
+
 private:
     static constexpr int LINE_HEIGHT = 10;
     static constexpr int HEADER_HEIGHT = 16;
@@ -35,6 +37,7 @@ private:
     int height;
     int scrollY = 0;
     int currentScrollableLineCount = 0;
+    String bootLog;
 
     Adafruit_SSD1306 display;
 
@@ -44,4 +47,6 @@ private:
 
     bool setNextScrollableCursor(int& line);
     void clampScrollY();
+
+    void appendBootMessage(const char* message);
 };

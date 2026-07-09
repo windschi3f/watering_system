@@ -10,6 +10,7 @@
 #include "SoilMoistureSensor.h"
 #include "OledDisplay.h"
 #include "RotaryEncoder.h"
+#include "esp_system.h"
 
 constexpr unsigned long INTERVAL_MS = 10000;
 
@@ -84,21 +85,48 @@ float pressureHpa = NAN;
 float bmpTemperatureC = NAN;
 int rotaryEncoderPosition = 0;
 
+
+const char* getResetReasonText() {
+    switch (esp_reset_reason()) {
+        case ESP_RST_POWERON:
+            return "Power On";
+        case ESP_RST_SW:
+            return "Software";
+        case ESP_RST_PANIC:
+            return "Panic";
+        case ESP_RST_INT_WDT:
+            return "Int WDT";
+        case ESP_RST_TASK_WDT:
+            return "Task WDT";
+        case ESP_RST_WDT:
+            return "Other WDT";
+        case ESP_RST_DEEPSLEEP:
+            return "DeepSleep";
+        case ESP_RST_BROWNOUT:
+            return "BROWNOUT!";
+        case ESP_RST_SDIO:
+            return "SDIO";
+        default:
+            return "Unknown";
+    }
+}
+
 void setup() {
     Serial.begin(115200);
-    delay(3000);
+    delay(300);
 
+    const char* resetReasonText = getResetReasonText();
+
+    /*
+     * Safety first:
+     * Initialize the pump pin as early as possible so the pump is in a defined OFF state.
+     */
     pump.begin();
-    floatSwitch.begin();
-    soilMoistureSensor.begin();
 
+    /*
+     * I2C must be initialized before OLED and BMP280 can work.
+     */
     Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-
-    if (bmpSensor.begin()) {
-        Serial.println("BMP280 gefunden");
-    } else {
-        Serial.println("BMP280 nicht gefunden");
-    }
 
     if (oledDisplay.begin()) {
         Serial.println("OLED gefunden");
@@ -106,15 +134,59 @@ void setup() {
         Serial.println("OLED nicht gefunden");
     }
 
+    oledDisplay.showBootPlant(5, "Booting", resetReasonText);
+
+    /*
+     * GPIO-based components.
+     */
+    floatSwitch.begin();
+    soilMoistureSensor.begin();
+    rotaryEncoder.begin();
+
+    oledDisplay.showBootPlant(20, "GPIO OK", resetReasonText);
+
+    /*
+     * I2C bus is already started.
+     */
+    oledDisplay.showBootPlant(35, "I2C OK", resetReasonText);
+
+    /*
+     * BMP280.
+     */
+    const bool bmpOk = bmpSensor.begin();
+
+    if (bmpOk) {
+        Serial.println("BMP280 gefunden");
+    } else {
+        Serial.println("BMP280 nicht gefunden");
+    }
+
+    oledDisplay.showBootPlant(50, bmpOk ? "BMP OK" : "BMP FAIL", resetReasonText);
+
+    /*
+     * AM2302 / DHT22.
+     * begin() usually does not prove that a valid reading is already available.
+     */
     am2302Sensor.begin();
 
-    if (waterTempSensor.begin()) {
+    oledDisplay.showBootPlant(65, "AM init", resetReasonText);
+
+    /*
+     * DS18B20 water temperature sensor.
+     */
+    const bool ds18b20Ok = waterTempSensor.begin();
+
+    if (ds18b20Ok) {
         Serial.println("DS18B20 gefunden");
     } else {
         Serial.println("DS18B20 nicht gefunden");
     }
 
-    rotaryEncoder.begin();
+    oledDisplay.showBootPlant(80, ds18b20Ok ? "DS OK" : "DS FAIL", resetReasonText);
+
+    oledDisplay.showBootPlant(100, "Ready", resetReasonText);
+    
+    delay(1000);
 }
 
 void loop() {
