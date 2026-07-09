@@ -46,6 +46,7 @@ void OledDisplay::showStatus(
     display.clearDisplay();
     display.setTextSize(1);
     display.setTextColor(SSD1306_WHITE);
+    display.setTextWrap(false);
 
     // Fester Header
     display.setCursor(0, 0);
@@ -57,15 +58,15 @@ void OledDisplay::showStatus(
     display.println(pumpRunning ? "AN" : "AUS");
 
     // Scrollbarer Bereich
-    int line = 0;
+    int scrollableLineCount = 0;
 
-    if (setNextScrollableCursor(line)) {
+    if (setNextScrollableCursor(scrollableLineCount)) {
         display.print("Boden: ");
         display.print(soilMoisturePercent);
         display.println(" %");
     }
 
-    if (setNextScrollableCursor(line)) {
+    if (setNextScrollableCursor(scrollableLineCount)) {
         display.print("Luft: ");
         printFloatOrDash(am2302TemperatureC, 1);
         display.print("C, ");
@@ -73,35 +74,35 @@ void OledDisplay::showStatus(
         display.println("C");
     }
 
-    if (setNextScrollableCursor(line)) {
+    if (setNextScrollableCursor(scrollableLineCount)) {
         display.print("Feuchte: ");
         printFloatOrDash(humidityPercent, 0);
         display.println(" %");
     }
 
-    if (setNextScrollableCursor(line)) {
+    if (setNextScrollableCursor(scrollableLineCount)) {
         display.print("WasserT: ");
         printFloatOrDash(waterTemperatureC, 1);
         display.println("C");
     }
 
-    if (setNextScrollableCursor(line)) {
+    if (setNextScrollableCursor(scrollableLineCount)) {
         display.print("Druck: ");
         printFloatOrDash(pressureHpa, 0);
         display.println(" hPa");
     }
 
-    if (setNextScrollableCursor(line)) {
+    if (setNextScrollableCursor(scrollableLineCount)) {
         display.print("Encoder: ");
         display.println(rotaryEncoderPosition);
     }
 
-    if (setNextScrollableCursor(line)) {
+    if (setNextScrollableCursor(scrollableLineCount)) {
         display.print("ScrollY: ");
         display.println(scrollY);
     }
 
-    currentScrollableLineCount = line;
+    currentScrollableLineCount = scrollableLineCount;
     clampScrollY();
 
     display.display();
@@ -193,15 +194,15 @@ void OledDisplay::showBootPlant(uint8_t progress, const char* message, const cha
 }
 
 bool OledDisplay::setNextScrollableCursor(int& line) {
-    const int y = SCROLL_START_Y + line * LINE_HEIGHT - scrollY;
+    const int y = OledDisplay::SCROLL_START_Y + line * OledDisplay::LINE_HEIGHT - scrollY;
 
     line++;
 
-    if (y < SCROLL_START_Y) {
+    if (y < OledDisplay::SCROLL_START_Y) {
         return false;
     }
 
-    if (y > height - LINE_HEIGHT) {
+    if (y > height - OledDisplay::TEXT_HEIGHT) {
         return false;
     }
 
@@ -210,8 +211,12 @@ bool OledDisplay::setNextScrollableCursor(int& line) {
 }
 
 void OledDisplay::clampScrollY() {
-    const int scrollAreaHeight = height - HEADER_HEIGHT;
-    const int contentHeight = currentScrollableLineCount * LINE_HEIGHT;
+    const int scrollAreaHeight = height - OledDisplay::YELLOW_AREA_HEIGHT;
+
+    const int contentHeight = currentScrollableLineCount == 0
+        ? 0
+        : (currentScrollableLineCount - 1) * OledDisplay::LINE_HEIGHT + OledDisplay::TEXT_HEIGHT;
+
     const int maxScrollY = max(0, contentHeight - scrollAreaHeight);
 
     if (scrollY < 0) {

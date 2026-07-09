@@ -29,9 +29,10 @@ public:
     void showBootPlant(uint8_t progress, const char* message, const char* resetReason);
 
 private:
+    static constexpr int TEXT_HEIGHT = 8;
     static constexpr int LINE_HEIGHT = 10;
-    static constexpr int HEADER_HEIGHT = 16;
-    static constexpr int SCROLL_START_Y = HEADER_HEIGHT;
+    static constexpr int YELLOW_AREA_HEIGHT = 16;
+    static constexpr int SCROLL_START_Y = YELLOW_AREA_HEIGHT;
 
     uint8_t address;
     int width;
